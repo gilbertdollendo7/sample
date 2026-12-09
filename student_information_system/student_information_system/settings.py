@@ -23,13 +23,30 @@ if str(TEACHER_APP_DIR) not in sys.path:
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-$=3feo2-chlb22&((+=lm0%dnz2tgs_#q$(f%uu+=1$)1*%ngp'
+# Keep production secrets and host configuration in Render environment variables.
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-local-development-only-change-before-deploy',
+)
+DEBUG = os.environ.get('DEBUG', 'False' if os.environ.get('RENDER') else 'True').lower() == 'true'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+    if host.strip()
+]
+RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
-ALLOWED_HOSTS = []
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+if RENDER_EXTERNAL_HOSTNAME:
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_EXTERNAL_HOSTNAME}')
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # Application definition
@@ -50,6 +67,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -103,11 +121,13 @@ DATABASES = {
 
 DATABASES['teachers'] = {
     'ENGINE': DATABASE_ENGINE,
-    'NAME': os.environ.get('TEACHER_DB_NAME', 'teacher_information_db'),
-    'USER': os.environ.get('TEACHER_DB_USER', 'django_users'),
-    'PASSWORD': os.environ.get('TEACHER_DB_PASSWORD', 'password12345'),
-    'HOST': os.environ.get('TEACHER_DB_HOST', 'localhost'),
-    'PORT': os.environ.get('TEACHER_DB_PORT', '5432'),
+    # Render can use one PostgreSQL database for both aliases. Separate
+    # TEACHER_DB_* variables still allow a dedicated teacher database.
+    'NAME': os.environ.get('TEACHER_DB_NAME', os.environ.get('DB_NAME', 'teacher_information_db')),
+    'USER': os.environ.get('TEACHER_DB_USER', os.environ.get('DB_USER', 'django_users')),
+    'PASSWORD': os.environ.get('TEACHER_DB_PASSWORD', os.environ.get('DB_PASSWORD', 'password12345')),
+    'HOST': os.environ.get('TEACHER_DB_HOST', os.environ.get('DB_HOST', 'localhost')),
+    'PORT': os.environ.get('TEACHER_DB_PORT', os.environ.get('DB_PORT', '5432')),
 }
 
 # SQLite can be selected for local development when PostgreSQL is unavailable.
@@ -152,6 +172,13 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 
 # Email
