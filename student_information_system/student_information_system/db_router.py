@@ -1,8 +1,14 @@
+from django.conf import settings
+
+
 class TeacherDatabaseRouter:
     """Keep teacher records in the teacher project's existing database."""
 
     teacher_app = 'teachers'
-    teacher_database = 'teachers'
+
+    @property
+    def teacher_database(self):
+        return getattr(settings, 'TEACHER_DB_ALIAS', 'teachers')
 
     def db_for_read(self, model, **hints):
         if model._meta.app_label == self.teacher_app:

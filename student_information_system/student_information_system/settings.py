@@ -130,6 +130,14 @@ DATABASES['teachers'] = {
     'PORT': os.environ.get('TEACHER_DB_PORT', os.environ.get('DB_PORT', '5432')),
 }
 
+# Local development keeps teacher records in their own SQLite database. On
+# Render, use the one configured PostgreSQL database unless a dedicated
+# TEACHER_DB_NAME has been supplied.
+if os.environ.get('RENDER'):
+    TEACHER_DB_ALIAS = 'teachers' if os.environ.get('TEACHER_DB_NAME') else 'default'
+else:
+    TEACHER_DB_ALIAS = 'teachers'
+
 # SQLite can be selected for local development when PostgreSQL is unavailable.
 if DATABASE_ENGINE == 'django.db.backends.sqlite3':
     DATABASES['default']['NAME'] = BASE_DIR / 'db.sqlite3'
